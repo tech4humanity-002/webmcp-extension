@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process';
 import esbuild from 'esbuild';
 import puppeteer, { type Browser, type Page } from 'puppeteer-core';
 import { copyStaticFiles, createBuildOptions } from '../../scripts/buildConfig.ts';
-import { startSmokeServer, type SmokeServer, TEST_PAGE_TOOL_COUNT } from './smokeServer.js';
+import { startSmokeServer, type SmokeServer, TEST_PAGE_TOOL_COUNT, BROWSER_AI_TOOL_COUNT } from './smokeServer.js';
 import { dismissConsentScreen, waitForAttachedTabTools } from './sidePanelHelpers.js';
 
 function findProjectRoot(startDir = import.meta.dirname): string {
@@ -188,6 +188,7 @@ async function launchChromeWithExtension(
  */
 const TEST_PAGES = {
   '/test-page': { toolFramePath: '/test-page', toolCount: TEST_PAGE_TOOL_COUNT },
+  '/browser-ai-test': { toolFramePath: '/browser-ai-test', toolCount: BROWSER_AI_TOOL_COUNT },
   '/frame-host': { toolFramePath: '/frame-tool', toolCount: 1 },
   '/long-description': { toolFramePath: '/long-description', toolCount: 1 },
 } as const;

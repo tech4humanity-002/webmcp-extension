@@ -10,6 +10,28 @@ import { createSmokeSession, smokeSkipReason, type SmokeSessionContext } from '.
 const FLIGHT_SCHEMA = {
   type: 'object',
   properties: { destination: { type: 'string' } },
+  additionalProperties: false,
+};
+const FLIGHT_OUTPUT_SCHEMA = {
+  type: 'object',
+  properties: {
+    flights: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          code: { type: 'string' },
+          destination: { type: 'string' },
+          price: { type: 'string' },
+        },
+        required: ['code', 'destination', 'price'],
+        additionalProperties: false,
+      },
+    },
+    authorization: { type: 'string' },
+  },
+  required: ['flights', 'authorization'],
+  additionalProperties: false,
 };
 
 describe('Smoke — T4H core browser adapter against live document.modelContext', { skip: smokeSkipReason(), timeout: 90_000 }, () => {
@@ -26,7 +48,7 @@ describe('Smoke — T4H core browser adapter against live document.modelContext'
   it('discovers real page tools, enforces origin/name/schema policy and invokes the read-only tool', async () => {
     const { page, server } = session;
     const origin = new URL(server.baseUrl).origin;
-    const policy = [{ origin, name: 'get_flights', risk: 'read-only', inputSchema: FLIGHT_SCHEMA }];
+    const policy = [{ origin, name: 'get_flights', risk: 'read-only', inputSchema: FLIGHT_SCHEMA, outputSchema: FLIGHT_OUTPUT_SCHEMA }];
 
     const discovery = await page.evaluate(async (allowedTools) => {
       const adapter = await import(new URL('/__t4h/browser-adapter.mjs', location.href).href);
@@ -64,7 +86,7 @@ describe('Smoke — T4H core browser adapter against live document.modelContext'
   it('denies missing policy and schema drift before calling the page executor', async () => {
     const { page, server } = session;
     const origin = new URL(server.baseUrl).origin;
-    const policy = [{ origin, name: 'get_flights', risk: 'read-only', inputSchema: FLIGHT_SCHEMA }];
+    const policy = [{ origin, name: 'get_flights', risk: 'read-only', inputSchema: FLIGHT_SCHEMA, outputSchema: FLIGHT_OUTPUT_SCHEMA }];
 
     const noPolicy = await page.evaluate(async () => {
       const adapter = await import(new URL('/__t4h/browser-adapter.mjs', location.href).href);

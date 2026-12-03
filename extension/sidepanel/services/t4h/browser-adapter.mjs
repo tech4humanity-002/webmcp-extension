@@ -183,6 +183,29 @@ export function validateJsonSchemaInput(value, schema) {
   return { valid: errors.length === 0, errors };
 }
 
+export function validateJsonSchemaDefinition(schema) {
+  const parsed = parseInputSchema(schema);
+  if (!parsed.schema) return { valid: false, errors: [parsed.error] };
+  const errors = validateSchemaDefinition(parsed.schema);
+  return { valid: errors.length === 0, errors, schema: parsed.schema };
+}
+
+/** Validate the redacted tool result. Chrome may serialize structured results as JSON strings. */
+export function validateJsonSchemaOutput(value, schema) {
+  const definition = validateJsonSchemaDefinition(schema);
+  if (!definition.valid) return { valid: false, errors: definition.errors };
+  const declaredTypes = Array.isArray(definition.schema.type)
+    ? definition.schema.type
+    : [definition.schema.type];
+  let candidate = value;
+  if (typeof value === "string" && !declaredTypes.includes("string")) {
+    try { candidate = JSON.parse(value); }
+    catch { return { valid: false, errors: ["$:output-json-invalid"] }; }
+  }
+  const validation = validateJsonSchemaInput(candidate, definition.schema);
+  return { ...validation, valueForValidation: candidate, representation: candidate === value ? "native" : "json-string" };
+}
+
 export function detectWebMCP(documentRef) {
   if (!documentRef || typeof documentRef !== "object") {
     return { status: "unavailable", reason: "document-unavailable" };
@@ -223,6 +246,12 @@ async function loadTools(documentRef, allowedTools) {
     }
     const parsed = parseInputSchema(raw.inputSchema);
     if (!parsed.schema) return { name: raw.name, origin: raw.origin, allowed: false, reason: parsed.error };
+    const providerOutputSchema = raw.outputSchema === undefined
+      ? null
+      : parseInputSchema(raw.outputSchema);
+    if (providerOutputSchema && !providerOutputSchema.schema) {
+      return { name: raw.name, origin: raw.origin, allowed: false, reason: "output-schema-invalid" };
+    }
     const policy = Array.isArray(allowedTools)
       ? allowedTools.find(item => isRecord(item) && item.origin === origin && item.name === raw.name)
       : null;
@@ -247,11 +276,35 @@ async function loadTools(documentRef, allowedTools) {
     if (!isRecord(policy.inputSchema) || stableStringify(policy.inputSchema) !== stableStringify(parsed.schema)) {
       return { name: raw.name, description: raw.description, origin, inputSchema: parsed.schema, allowed: false, reason: "tool-schema-drift" };
     }
+    if (!isRecord(policy.outputSchema)) {
+      return { name: raw.name, description: raw.description, origin, inputSchema: parsed.schema, allowed: false, reason: "output-schema-policy-required" };
+    }
+    const policyOutputSchema = parseInputSchema(policy.outputSchema);
+    if (!policyOutputSchema.schema || validateSchemaDefinition(policyOutputSchema.schema).length) {
+      return { name: raw.name, description: raw.description, origin, inputSchema: parsed.schema, allowed: false, reason: "output-schema-policy-invalid" };
+    }
+    if (providerOutputSchema && stableStringify(policyOutputSchema.schema) !== stableStringify(providerOutputSchema.schema)) {
+      return { name: raw.name, description: raw.description, origin, inputSchema: parsed.schema, outputSchema: policyOutputSchema.schema, allowed: false, reason: "tool-output-schema-drift" };
+    }
+    const outputSchema = policyOutputSchema.schema;
+    const outputSchemaSource = providerOutputSchema ? "provider" : "local-policy";
+    const timeoutMs = policy.timeoutMs ?? 5_000;
+    const maxOutputBytes = policy.maxOutputBytes ?? 32_768;
+    if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
+      return { name: raw.name, description: raw.description, origin, inputSchema: parsed.schema, outputSchema, allowed: false, reason: "tool-timeout-policy-invalid" };
+    }
+    if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 32_768) {
+      return { name: raw.name, description: raw.description, origin, inputSchema: parsed.schema, outputSchema, allowed: false, reason: "tool-output-limit-policy-invalid" };
+    }
     return {
       name: raw.name,
       description: raw.description,
       origin,
       inputSchema: parsed.schema,
+      outputSchema,
+      outputSchemaSource,
+      timeoutMs,
+      maxOutputBytes,
       risk: RISK.READ_ONLY,
       allowed: true,
       reason: "explicitly-allowlisted",
@@ -273,21 +326,31 @@ export async function discoverReadOnlyTools({ documentRef, allowedTools = [] }) 
   };
 }
 
+function validateOutputResult(result, outputSchema) {
+  if (result?.outcome !== "success") return result;
+  // Validate the exact redacted value that will be returned to the caller.
+  const validation = validateJsonSchemaOutput(result.value, outputSchema);
+  if (!validation.valid) {
+    return { outcome: "failed", reason: "output-schema-invalid", details: validation.errors };
+  }
+  return result;
+}
+
 export async function invokeAllowedReadOnlyTool({
   documentRef,
   allowedTools = [],
   toolName,
   input,
-  timeoutMs = 3000,
+  timeoutMs,
   maxInputBytes = 65536,
-  maxOutputBytes = 6144,
+  maxOutputBytes,
   signal
 }) {
-  if (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000) {
+  if (timeoutMs !== undefined && (!Number.isFinite(timeoutMs) || timeoutMs < 1 || timeoutMs > 30000)) {
     return { outcome: "denied", reason: "timeout-out-of-range" };
   }
   if (!Number.isSafeInteger(maxInputBytes) || maxInputBytes < 1 || maxInputBytes > 1048576 ||
-      !Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 1048576) {
+      (maxOutputBytes !== undefined && (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 1048576))) {
     return { outcome: "denied", reason: "size-limit-out-of-range" };
   }
   const loaded = await loadTools(documentRef, allowedTools);
@@ -300,6 +363,10 @@ export async function invokeAllowedReadOnlyTool({
     return { outcome: "denied", reason: candidate?.reason ?? "tool-not-found" };
   }
   if (signal?.aborted) return { outcome: "cancelled", reason: "caller-cancelled" };
+  const policyTimeoutMs = selected.timeoutMs ?? 5_000;
+  const effectiveTimeoutMs = Math.min(timeoutMs ?? policyTimeoutMs, policyTimeoutMs);
+  const policyMaxOutputBytes = selected.maxOutputBytes ?? 32_768;
+  const effectiveMaxOutputBytes = Math.min(maxOutputBytes ?? policyMaxOutputBytes, policyMaxOutputBytes);
 
   let inputJson;
   let canonicalInput;
@@ -319,13 +386,12 @@ export async function invokeAllowedReadOnlyTool({
     allowedOrigins: [loaded.origin],
     tool: { name: selected.name, description: selected.description, origin: selected.origin, inputSchema: selected.inputSchema, risk: RISK.READ_ONLY },
     input: canonicalInput,
-    timeoutMs,
+    timeoutMs: effectiveTimeoutMs,
     maxInputBytes,
-    maxOutputBytes,
+    maxOutputBytes: effectiveMaxOutputBytes,
     handler: async canonical => {
-      // Chrome 155+ uses plain object input. Chrome 156 returned structured
-      // fixture results as JSON strings; trial-core redacts sensitive keys in
-      // those serialized objects while preserving ordinary text strings.
+      // Chrome 155+ uses plain object input. The result is any
+      // JSON-serialisable value, not necessarily a JSON-encoded string.
       return await documentRef.modelContext.executeTool(selected.raw, canonical);
     }
   });
@@ -334,7 +400,7 @@ export async function invokeAllowedReadOnlyTool({
     if (result.outcome === "success" && result.value === null) {
       return { outcome: "unknown", reason: "navigation-or-null-result" };
     }
-    return result;
+    return validateOutputResult(result, selected.outputSchema);
   }
 
   if (signal.aborted) return { outcome: "cancelled", reason: "caller-cancelled" };
@@ -348,7 +414,7 @@ export async function invokeAllowedReadOnlyTool({
     if (result.outcome === "success" && result.value === null) {
       return { outcome: "unknown", reason: "navigation-or-null-result" };
     }
-    return result;
+    return validateOutputResult(result, selected.outputSchema);
   } catch {
     return { outcome: "failed", reason: "tool-invocation-failed" };
   } finally {

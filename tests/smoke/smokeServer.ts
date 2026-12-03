@@ -43,6 +43,7 @@ export const TEST_PAGE_TOOLS: readonly TestPageTool[] = [
 
 /** Total number of WebMCP tools exposed by `/test-page`. */
 export const TEST_PAGE_TOOL_COUNT = TEST_PAGE_TOOLS.length;
+export const BROWSER_AI_TOOL_COUNT = 7;
 
 export interface ChatTurnReply {
   chatId?: string;
@@ -92,6 +93,7 @@ const PROJECT_ROOT = process.cwd();
 const T4H_MODULE_FILES: Record<string, string> = {
   '/__t4h/browser-adapter.mjs': path.join(PROJECT_ROOT, 'extension/sidepanel/services/t4h/browser-adapter.mjs'),
   '/__t4h/trial-core.mjs': path.join(PROJECT_ROOT, 'extension/sidepanel/services/t4h/trial-core.mjs'),
+  '/__t4h/builtin-ai-adapter.mjs': path.join(PROJECT_ROOT, 'extension/sidepanel/services/t4h/builtin-ai-adapter.mjs'),
 };
 
 const TEST_PAGE_HTML = `<!DOCTYPE html>
@@ -115,6 +117,28 @@ const TEST_PAGE_HTML = `<!DOCTYPE html>
         inputSchema: {
           type: 'object',
           properties: { destination: { type: 'string' } },
+          additionalProperties: false,
+        },
+        outputSchema: {
+          type: 'object',
+          properties: {
+            flights: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  code: { type: 'string' },
+                  destination: { type: 'string' },
+                  price: { type: 'string' },
+                },
+                required: ['code', 'destination', 'price'],
+                additionalProperties: false,
+              },
+            },
+            authorization: { type: 'string' },
+          },
+          required: ['flights', 'authorization'],
+          additionalProperties: false,
         },
         annotations: {
           readOnlyHint: true,
@@ -188,6 +212,42 @@ const TEST_PAGE_HTML = `<!DOCTYPE html>
       }
 
       window.__toolsRegistered = true;
+    </script>
+  </body>
+</html>`;
+
+const BROWSER_AI_TEST_HTML = `<!DOCTYPE html>
+<html>
+  <head><meta charset="utf-8" /><title>WebMCP Browser AI Harness Test</title></head>
+  <body>
+    <h1>WebMCP Browser AI Harness Test</h1>
+    <script type="module">
+      window.__executedTools = [];
+      window.__aiSessionDestroyCount = 0;
+      const recordCall = (name, args) => window.__executedTools.push({ name, args });
+
+      // Deterministic native-API fixture. This tests the adapter and harness contract,
+      // not the availability or quality of a real browser-managed model.
+      const smokeScope = {
+        Summarizer: class SmokeSummarizer {
+        static async availability() { return 'available'; }
+        static async create() {
+          return {
+            async summarize(text) {
+              recordCall('browser_ai_summarize', { text });
+              return 'Smoke summary: ' + text;
+            },
+            async destroy() { window.__aiSessionDestroyCount += 1; },
+          };
+        }
+        }
+      };
+
+      const { registerBuiltinAiTools } = await import('/__t4h/builtin-ai-adapter.mjs');
+      const registration = await registerBuiltinAiTools({ documentRef: document, scope: smokeScope });
+      window.__registeredAiTools = registration.registered || [];
+      window.__toolsRegistered = registration.status === 'registered';
+      window.__aiRegistrationStatus = registration.status;
     </script>
   </body>
 </html>`;
@@ -302,6 +362,7 @@ export async function startSmokeServer(authToken: string): Promise<SmokeServer> 
 
     const pages: Record<string, () => string> = {
       '/test-page': () => TEST_PAGE_HTML,
+      '/browser-ai-test': () => BROWSER_AI_TEST_HTML,
       '/frame-host': () => frameHostHtml(frameBaseUrl),
       '/frame-tool': () => FRAME_TOOL_HTML,
       '/long-description': () => LONG_DESCRIPTION_HTML,
