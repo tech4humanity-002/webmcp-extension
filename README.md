@@ -62,7 +62,7 @@ There are a number of possible annotations you can set:
   </tr>
 </table>
 
-In a T4H policy-enabled build, the deployment-owned gate is authoritative. The shared invoker redacts sensitive keys in JSON-serialized structured results returned by Chrome 156 while preserving ordinary text-string results. The current trial profile permits only the configured origin's exact `get_flights` read-only capability. Write tools remain blocked even if the user accepts the upstream permission prompt; iframe execution is blocked until frame origin and policy can be independently verified. If `T4H_TRIAL_ORIGIN` is empty, the policy fails closed and blocks all page tools.
+In a T4H policy-enabled build, the deployment-owned gate is authoritative. The shared invoker redacts sensitive keys in JSON-serialized structured results returned by Chrome 156 while preserving ordinary text-string results. The current trial profile permits `get_flights` and seven browser-native AI read-only tools on one exact origin. Both input and output schemas are deployment-owned; Chrome 159 provider outputSchema metadata must match when exposed, while older Chrome versions use the local policy schema. Write tools remain blocked even if the user accepts the upstream permission prompt; iframe execution is blocked until frame origin and policy can be independently verified. If `T4H_TRIAL_ORIGIN` is empty, the policy fails closed and blocks all page tools.
 
 There are rules that apply to all of your tools, regardless of the annotations
 you may set:
@@ -105,7 +105,7 @@ Read more about [building safer agents](https://developer.chrome.com/docs/agents
 
 ## T4H execution policy
 
-The official build enables the T4H policy gate. Set `T4H_TRIAL_ORIGIN` in `.env` to the exact origin used for a controlled read-only trial, for example `https://trial.example.test`. Do not include a path or trailing slash. The only currently configured trial tool is `get_flights` with the `destination` string input. The page's registered schema must match the deployment policy exactly.
+The T4H policy gate is enabled only for a controlled build. Set `T4H_POLICY_ENABLED=true` and `T4H_TRIAL_ORIGIN` in `.env` to the exact origin, for example `https://trial.example.test`. Do not include a path, wildcard or trailing slash. The trial policy permits `get_flights` plus seven browser-native AI tools, each bound to deployment-owned input and output schemas. The page's registered schemas must match the deployment policy exactly.
 
 The gate checks the live tab origin immediately before dispatch, rejects origin changes, schema drift, invalid inputs, oversized payloads and unverified frames, and writes a pending receipt before dispatch. On restart, stale pending receipts are reconciled to UNKNOWN and surfaced in Settings; they are never silently promoted to success or replayed. A final receipt records the outcome and redacted metadata. Receipts are stored in `chrome.storage.local` and can be exported from **Settings → T4H execution policy**. They are not a complete audit log of page state and do not prove external business effects beyond the observed tool result.
 
@@ -152,6 +152,18 @@ a progress bar in the side panel. Its context is small, so a meter in the chat
 shows how full it is, and long chats are summarized to make room.
 
 <img src="docs/screenshots/settings.png" width="270" alt="The Settings screen with the Sensitive action alerts and On-device model switches">
+
+### Browser-native AI tools
+
+The T4H policy adapter exposes Chrome's built-in Language Detector, Translator, Summarizer, Writer, Rewriter, Prompt and Proofreader APIs as seven read-only WebMCP tools. The shared implementation is `extension/sidepanel/services/t4h/builtin-ai-adapter.mjs`; its deployment-policy entries are generated from the same input/output schemas.
+
+- The APIs are feature-detected at runtime; trial APIs are not advertised when the browser does not expose them.
+- Browser AI tool execution requires the model to be `available`. `downloadable` or `downloading` returns `model-preparation-required`; an agent tool call never starts a model download.
+- Explicit model preparation is a separate direct-user-gesture action.
+- AI tool execution is capped at 30 seconds and 32 KiB output. Results are validated against the deployment-owned output schema before being returned to the model.
+- No cloud fallback is used. The adapter does not mutate the page or submit forms.
+
+Verification: 244/244 extension unit tests, 29/29 Chrome smoke tests and 92/92 shared WebMCP core tests passed. The Chrome smoke test uses a deterministic fake Summarizer to verify WebMCP registration, exact-origin policy, output validation, durable receipts and session destruction. It does not claim to test a real model's quality or download path. See [T4H browser-native AI policy](docs/T4H_BROWSER_AI.md).
 
 ---
 

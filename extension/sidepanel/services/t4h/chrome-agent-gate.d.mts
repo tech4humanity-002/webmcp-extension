@@ -20,7 +20,7 @@ export interface T4HGateResult {
   evidence: Record<string, unknown>;
 }
 export function executeThroughT4HPolicy(args: {
-  tool: { name: string; description?: string; inputSchema?: Record<string, unknown> | string };
+  tool: { name: string; description?: string; inputSchema?: Record<string, unknown> | string; outputSchema?: Record<string, unknown> | string };
   input: unknown;
   origin: string;
   expectedOrigin?: string;

@@ -1,5 +1,5 @@
 import { RISK, createExecutionReceipt, invokeReadOnlyTool } from './trial-core.mjs';
-import { validateJsonSchemaInput } from './browser-adapter.mjs';
+import { validateJsonSchemaInput, validateJsonSchemaOutput, validateJsonSchemaDefinition } from './browser-adapter.mjs';
 
 const stable = (value) => Array.isArray(value)
   ? '[' + value.map(stable).join(',') + ']'
@@ -38,7 +38,7 @@ export async function executeThroughT4HPolicy({
   executeTabTool,
   onTabChanged,
   onBeforeDispatch,
-  timeoutMs = 5000,
+  timeoutMs,
   sourceRevision = 'UNKNOWN',
   environment = 'UNKNOWN',
 }) {
@@ -100,6 +100,19 @@ export async function executeThroughT4HPolicy({
   const validation = validateJsonSchemaInput(canonicalInput, schema);
   if (!validation.valid) return denied('input-schema-invalid', { allowed: false, reason: 'input-schema-invalid', details: validation.errors });
 
+  const policyTimeoutMs = policyMatch.timeoutMs ?? 5_000;
+  if (!Number.isSafeInteger(policyTimeoutMs) || policyTimeoutMs < 1 || policyTimeoutMs > 30_000) {
+    return denied('tool-timeout-policy-invalid');
+  }
+  if (timeoutMs !== undefined && (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000)) {
+    return denied('timeout-out-of-range');
+  }
+  const effectiveTimeoutMs = Math.min(timeoutMs ?? policyTimeoutMs, policyTimeoutMs);
+  const maxOutputBytes = policyMatch.maxOutputBytes ?? 32_768;
+  if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 32_768) {
+    return denied('tool-output-limit-policy-invalid');
+  }
+
   const definition = {
     name: toolName,
     description: tool?.description,
@@ -112,6 +125,8 @@ export async function executeThroughT4HPolicy({
     allowed: true,
     policy: 't4h-exact-origin-tool-schema-allowlist',
     risk: RISK.READ_ONLY,
+    timeoutMs: effectiveTimeoutMs,
+    maxOutputBytes,
   });
   try {
     await onBeforeDispatch(pendingReceipt);
@@ -124,23 +139,37 @@ export async function executeThroughT4HPolicy({
     allowedOrigins,
     tool: definition,
     input: canonicalInput,
-    timeoutMs,
+    timeoutMs: effectiveTimeoutMs,
     maxInputBytes: 65536,
-    maxOutputBytes: 32768,
+    maxOutputBytes,
     handler: (safeInput) => {
       dispatched = true;
       return executeTabTool(toolName, safeInput, frameId, tabId, { onTabChanged });
     },
   });
 
+  let finalResult = result;
+  if (result.outcome === 'success') {
+    const outputValidation = validateJsonSchemaOutput(result.value, policyMatch.entry.outputSchema);
+    if (!outputValidation.valid) {
+      finalResult = { outcome: 'failed', reason: 'output-schema-invalid', details: outputValidation.errors };
+    }
+  }
+
   const finalReceipt = receipt(
-    result.outcome,
-    result.reason ?? null,
-    { allowed: true, policy: 't4h-exact-origin-tool-schema-allowlist', risk: RISK.READ_ONLY },
-    result.value,
+    finalResult.outcome,
+    finalResult.reason ?? null,
+    {
+      allowed: true,
+      policy: 't4h-exact-origin-tool-schema-allowlist',
+      risk: RISK.READ_ONLY,
+      timeoutMs: effectiveTimeoutMs,
+      maxOutputBytes,
+    },
+    finalResult.value,
   );
   return {
-    ...result,
+    ...finalResult,
     receipt: finalReceipt,
     evidence: {
       policy: 't4h-exact-origin-tool-schema-allowlist',
@@ -152,6 +181,8 @@ export async function executeThroughT4HPolicy({
       tabId,
       sourceRevision,
       environment,
+      timeoutMs: effectiveTimeoutMs,
+      maxOutputBytes,
     },
   };
 }
@@ -168,5 +199,34 @@ export function matchT4HPolicy({ origin, tool, policy = [] }) {
   const entry = policy.find((item) => item && item.origin === origin && item.name === tool?.name && item.risk === 'read-only');
   if (!entry) return { allowed: false, reason: 'tool-not-allowlisted' };
   if (stable(entry.inputSchema) !== stable(schema)) return { allowed: false, reason: 'tool-schema-drift' };
-  return { allowed: true, entry };
+  if (!entry.outputSchema || typeof entry.outputSchema !== 'object' || Array.isArray(entry.outputSchema)) {
+    return { allowed: false, reason: 'output-schema-policy-required' };
+  }
+  const outputSchemaCheck = validateJsonSchemaDefinition(entry.outputSchema);
+  if (!outputSchemaCheck.valid) {
+    return { allowed: false, reason: 'output-schema-policy-invalid', details: outputSchemaCheck.errors };
+  }
+  if (tool?.outputSchema !== undefined) {
+    let providerOutputSchema;
+    try {
+      providerOutputSchema = typeof tool.outputSchema === 'string' ? JSON.parse(tool.outputSchema) : tool.outputSchema;
+    } catch {
+      return { allowed: false, reason: 'tool-output-schema-invalid-json' };
+    }
+    if (!providerOutputSchema || typeof providerOutputSchema !== 'object' || Array.isArray(providerOutputSchema)) {
+      return { allowed: false, reason: 'tool-output-schema-invalid' };
+    }
+    if (stable(entry.outputSchema) !== stable(providerOutputSchema)) {
+      return { allowed: false, reason: 'tool-output-schema-drift' };
+    }
+  }
+  const timeoutMs = entry.timeoutMs ?? 5_000;
+  const maxOutputBytes = entry.maxOutputBytes ?? 32_768;
+  if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 30_000) {
+    return { allowed: false, reason: 'tool-timeout-policy-invalid' };
+  }
+  if (!Number.isSafeInteger(maxOutputBytes) || maxOutputBytes < 1 || maxOutputBytes > 32_768) {
+    return { allowed: false, reason: 'tool-output-limit-policy-invalid' };
+  }
+  return { allowed: true, entry, timeoutMs, maxOutputBytes, outputSchemaSource: tool?.outputSchema === undefined ? 'local-policy' : 'provider' };
 }

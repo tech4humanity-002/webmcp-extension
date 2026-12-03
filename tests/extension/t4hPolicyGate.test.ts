@@ -9,8 +9,18 @@ const schema = {
   required: ['query'],
   additionalProperties: false,
 };
-const tool = { name: 'search_catalog', description: 'Search catalogue', inputSchema: schema, readOnlyHint: true };
-const policy = [{ origin, name: tool.name, risk: 'read-only', inputSchema: schema }];
+const outputSchema = {
+  type: 'object',
+  properties: {
+    matches: { type: 'number' },
+    token: { type: 'string' },
+    authorization: { type: 'string' },
+  },
+  required: ['matches'],
+  additionalProperties: true,
+};
+const tool = { name: 'search_catalog', description: 'Search catalogue', inputSchema: schema, outputSchema, readOnlyHint: true };
+const policy = [{ origin, name: tool.name, risk: 'read-only', inputSchema: schema, outputSchema }];
 const allowed = [origin];
 const base = {
   tool,
@@ -73,6 +83,86 @@ test('origin drift, unapproved iframe and schema drift all fail before dispatch'
   assert.equal(iframe.reason, 'frame-origin-not-independently-verified');
   assert.equal(schemaDrift.reason, 'tool-schema-drift');
   assert.equal(dispatched, false);
+});
+
+test('provider outputSchema drift is denied before dispatch', async () => {
+  let dispatched = false;
+  const result = await executeThroughT4HPolicy({
+    ...base,
+    tool: { ...tool, outputSchema: { type: 'string' } },
+    executeTabTool: async () => { dispatched = true; return {}; },
+  });
+  assert.equal(result.outcome, 'denied');
+  assert.equal(result.reason, 'tool-output-schema-drift');
+  assert.equal(dispatched, false);
+});
+
+test('older Chrome without provider outputSchema falls back to deployment policy', async () => {
+  const result = await executeThroughT4HPolicy({
+    ...base,
+    tool: { ...tool, outputSchema: undefined },
+    executeTabTool: async () => ({ matches: 3 }),
+  });
+  assert.equal(result.outcome, 'success');
+  assert.deepEqual(result.value, { matches: 3 });
+});
+
+test('missing or invalid deployment outputSchema denies before dispatch', async () => {
+  let dispatched = false;
+  const missing = await executeThroughT4HPolicy({
+    ...base,
+    policy: [{ origin, name: tool.name, risk: 'read-only', inputSchema: schema }],
+    executeTabTool: async () => { dispatched = true; return {}; },
+  });
+  const invalid = await executeThroughT4HPolicy({
+    ...base,
+    policy: [{ ...policy[0], outputSchema: { type: 'object', unknownKeyword: true } }],
+    executeTabTool: async () => { dispatched = true; return {}; },
+  });
+  assert.equal(missing.reason, 'output-schema-policy-required');
+  assert.equal(invalid.reason, 'output-schema-policy-invalid');
+  assert.equal(dispatched, false);
+});
+
+test('invalid tool output is failed after dispatch and is not returned to the model', async () => {
+  const result = await executeThroughT4HPolicy({
+    ...base,
+    executeTabTool: async () => ({ matches: 'two', token: 'secret' }),
+  });
+  assert.equal(result.outcome, 'failed');
+  assert.equal(result.reason, 'output-schema-invalid');
+  assert.equal(result.value, undefined);
+  assert.equal(result.evidence.dispatched, true);
+  assert.equal(result.receipt.outcome, 'failed');
+  assert.equal(result.receipt.resultSummary, null);
+});
+
+test('invalid per-tool timeout and output limits are denied before dispatch', async () => {
+  let dispatched = false;
+  const invalidTimeout = await executeThroughT4HPolicy({
+    ...base,
+    policy: [{ ...policy[0], timeoutMs: 30_001 }],
+    executeTabTool: async () => { dispatched = true; return { matches: 1 }; },
+  });
+  const invalidOutputLimit = await executeThroughT4HPolicy({
+    ...base,
+    policy: [{ ...policy[0], maxOutputBytes: 32_769 }],
+    executeTabTool: async () => { dispatched = true; return { matches: 1 }; },
+  });
+  assert.equal(invalidTimeout.reason, 'tool-timeout-policy-invalid');
+  assert.equal(invalidOutputLimit.reason, 'tool-output-limit-policy-invalid');
+  assert.equal(dispatched, false);
+});
+
+test('deployment timeout bounds a slow read-only tool', async () => {
+  const result = await executeThroughT4HPolicy({
+    ...base,
+    policy: [{ ...policy[0], timeoutMs: 5, maxOutputBytes: 1024 }],
+    executeTabTool: async () => new Promise(() => {}),
+  });
+  assert.equal(result.outcome, 'timeout');
+  assert.equal(result.receipt.policyDecision.timeoutMs, 5);
+  assert.equal(result.receipt.policyDecision.maxOutputBytes, 1024);
 });
 
 test('receipt persistence failure blocks dispatch', async () => {
