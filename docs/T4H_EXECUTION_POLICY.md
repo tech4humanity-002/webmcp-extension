@@ -122,7 +122,7 @@ Current verification:
 
 The browser-agent base is forked from [`GoogleChromeLabs/webmcp-extension`](https://github.com/GoogleChromeLabs/webmcp-extension).
 
-- `browser-adapter.mjs` and `builtin-ai-adapter.mjs` are vendored from `tech4humanity-002/webMCP` commit `7e25c86287a4bb4b50fd3c62f92daaa871702d74`.
+- `browser-adapter.mjs` and `builtin-ai-adapter.mjs` are vendored from `tech4humanity-002/webMCP` commit `01b757f2f279627144b45605ccc9f758798dcf2c`.
 - `trial-core.mjs` remains pinned to `tech4humanity-002/webMCP` commit `e4358afa4130bed28f0a76bb9676208621117236`.
 - `chrome-agent-gate.mjs` retains extension-specific durable receipts and implements exact-origin input/output-schema enforcement and per-tool execution bounds.
 
