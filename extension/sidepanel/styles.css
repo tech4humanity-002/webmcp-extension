@@ -1321,6 +1321,33 @@ main {
 /* ==========================================================================
    14. Settings Screen & Switch
    ========================================================================== */
+.settings-section__intro {
+  margin: -4px 0 10px;
+  font-family: var(--font-body);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--color-on-surface-variant);
+}
+
+.settings-capability-status {
+  margin: 4px 0 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-outline);
+  border-radius: 8px;
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--color-on-surface-variant);
+}
+
+.settings-capability-status strong {
+  color: var(--color-on-surface);
+}
+
+.settings-capability-status--required {
+  margin-top: 12px;
+}
+
 .settings-view {
   flex: 1;
   display: flex;
