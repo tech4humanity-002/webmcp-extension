@@ -1358,6 +1358,7 @@ main {
 
 .settings-card {
   background: var(--color-surface);
+  overflow-y: auto;
   border-radius: 16px;
   padding: 20px;
   flex: 1;
