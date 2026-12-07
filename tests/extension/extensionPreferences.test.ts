@@ -19,7 +19,7 @@ test('extension preferences default to off until a user enables them', () => {
     assert.equal(DEFAULT_EXTENSION_PREFERENCES.trustedDeviceRecognition, false);
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original);
-    else delete (globalThis as { localStorage?: unknown }).localStorage;
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
 
@@ -44,6 +44,6 @@ test('extension preferences persist and reload all user-selected capability swit
     assert.deepEqual(loadExtensionPreferences(), selected);
   } finally {
     if (original) Object.defineProperty(globalThis, 'localStorage', original);
-    else delete (globalThis as { localStorage?: unknown }).localStorage;
+    else Reflect.deleteProperty(globalThis, 'localStorage');
   }
 });
