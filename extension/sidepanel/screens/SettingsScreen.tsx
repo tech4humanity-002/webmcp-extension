@@ -6,14 +6,16 @@
 import { useId } from 'react';
 import { CloseIcon, DeviceIcon, ShieldIcon } from '../components/Icons.js';
 import { Switch } from '../components/Switch.js';
+import type { ExtensionPreferences } from '../services/extensionPreferences.js';
 
 export interface SettingsScreenProps {
   sensitiveActionAlerts: boolean;
   onToggleSensitiveActionAlerts: () => void;
+  extensionPreferences: ExtensionPreferences;
+  onToggleExtensionPreference: (key: keyof ExtensionPreferences) => void;
   onDeviceModel: boolean;
   onToggleOnDeviceModel: () => void;
   onDeviceModelSupported: boolean;
-  /** A response is being generated, which the model must not change under. */
   responseInProgress?: boolean;
   receiptCount?: number;
   unresolvedReceiptCount?: number;
@@ -22,13 +24,53 @@ export interface SettingsScreenProps {
   onClose: () => void;
 }
 
-/**
- * SettingsScreen Component
- * Presents settings options, currently featuring the Sensitive action alerts permission toggle.
- */
+const EXTENSION_PREFERENCES: Array<{
+  key: keyof ExtensionPreferences;
+  title: string;
+  description: string;
+}> = [
+  {
+    key: 'operatorVerificationPrompts',
+    title: 'Operator verification prompts',
+    description: 'Offer an identity check when the active person needs to be re-established. Mandatory risk and policy checks still apply when this is off.',
+  },
+  {
+    key: 'trustedDeviceRecognition',
+    title: 'Trusted-device recognition',
+    description: 'Enable the preferred experience for recognising and managing previously trusted devices. Device trust does not prove who is operating the device.',
+  },
+  {
+    key: 'crossDeviceContinuity',
+    title: 'Continue across devices',
+    description: 'Enable the preferred experience for resuming authorised tasks and context on another connected device.',
+  },
+  {
+    key: 'coordinationRouting',
+    title: 'People and task routing',
+    description: 'Offer prompts to route information, requests and tasks to the right person, space or channel.',
+  },
+  {
+    key: 'availabilityChecks',
+    title: 'Availability-aware coordination',
+    description: 'Offer to check whether a person is available and suggest authorised alternatives when they are not.',
+  },
+  {
+    key: 'contextSignals',
+    title: 'Additional context signals',
+    description: 'Allow supported context signals such as device, session, network and permission-based location to inform risk. These signals are not identity proof.',
+  },
+  {
+    key: 'coordinationMeasurement',
+    title: 'Coordination improvement measurement',
+    description: 'Enable measurement of avoidable waiting, handoffs, interruptions and repeated effort, subject to applicable privacy controls.',
+  },
+];
+
 export function SettingsScreen({
   sensitiveActionAlerts,
   onToggleSensitiveActionAlerts,
+  extensionPreferences,
+  onToggleExtensionPreference,
   onDeviceModel,
   onToggleOnDeviceModel,
   onDeviceModelSupported,
@@ -47,9 +89,8 @@ export function SettingsScreen({
   return (
     <div className="settings-view">
       <div className="settings-card">
-        {/* Header */}
         <div className="settings-card__header">
-          <h1 className="settings-title">Settings</h1>
+          <h1 className="settings-title">Extension setup</h1>
           <button
             type="button"
             className="settings-close-btn"
@@ -61,10 +102,8 @@ export function SettingsScreen({
           </button>
         </div>
 
-        {/* Permissions Section */}
         <div className="settings-section">
-          <h2 className="settings-section__title">Permissions</h2>
-
+          <h2 className="settings-section__title">Access and permissions</h2>
           <div className="settings-item">
             <div className="settings-item__icon">
               <ShieldIcon size={24} color="var(--color-on-surface-variant)" />
@@ -72,7 +111,7 @@ export function SettingsScreen({
             <div className="settings-item__content">
               <span className="settings-item__title">Sensitive action alerts</span>
               <p id={alertsDescId} className="settings-item__desc">
-                Get a prompt before tools make changes to your data or accounts. Some external tools may not support this.
+                Prompt before tools make ordinary changes. Consequential actions still require confirmation when alerts are off. This is not an identity or authority check.
               </p>
             </div>
             <div className="settings-item__control">
@@ -86,9 +125,40 @@ export function SettingsScreen({
           </div>
         </div>
 
-        {/* T4H execution policy and evidence */}
         <div className="settings-section">
-          <h2 className="settings-section__title">T4H execution policy</h2>
+          <h2 className="settings-section__title">T4H extension capabilities</h2>
+          <p className="settings-section__intro">
+            These capabilities are part of the shared extension standard. Switch on the experiences you want available. Mandatory security and execution-policy checks remain active independently.
+          </p>
+          <div className="settings-capability-status" role="status">
+            <strong>Built into the standard:</strong> capability availability is separate from activation. These switches save your preferences; connected identity, device and coordination services must be integrated before those functions can operate.
+          </div>
+          {EXTENSION_PREFERENCES.map(({ key, title, description }) => {
+            const descriptionId = `extension-pref-${key}`;
+            return (
+              <div className="settings-item" key={key}>
+                <div className="settings-item__content">
+                  <span className="settings-item__title">{title}</span>
+                  <p id={descriptionId} className="settings-item__desc">{description}</p>
+                </div>
+                <div className="settings-item__control">
+                  <Switch
+                    checked={extensionPreferences[key]}
+                    onChange={() => onToggleExtensionPreference(key)}
+                    aria-label={title}
+                    aria-describedby={descriptionId}
+                  />
+                </div>
+              </div>
+            );
+          })}
+          <div className="settings-capability-status settings-capability-status--required">
+            <strong>Always retained where required:</strong> consequential-action confirmation, deployment policy enforcement, action-specific authority checks when integrated, and required evidence receipts. These cannot be disabled by preference switches.
+          </div>
+        </div>
+
+        <div className="settings-section">
+          <h2 className="settings-section__title">T4H execution policy and evidence</h2>
           <div className="settings-item settings-item--stacked">
             <div className="settings-item__content">
               <span className="settings-item__title">{policyStatus}</span>
@@ -117,10 +187,8 @@ export function SettingsScreen({
           </div>
         </div>
 
-        {/* Model Section */}
         <div className="settings-section">
           <h2 className="settings-section__title">Model</h2>
-
           <div className="settings-item">
             <div className="settings-item__icon">
               <DeviceIcon size={24} color="var(--color-on-surface-variant)" />
