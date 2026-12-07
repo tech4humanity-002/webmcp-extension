@@ -21,6 +21,7 @@ import { useAgentSession } from './hooks/useAgentSession.js';
 import { type ContextUsage, isPromptApiSupported, prepareOnDeviceModel } from './services/promptApiBackend.js';
 import { downloadCapabilityReceipts, getCapabilityReceipts, isUnresolvedCapabilityReceipt, reconcilePendingCapabilityReceipts } from './services/t4h/receiptLedger.js';
 import { T4H_ALLOWED_ORIGINS, T4H_POLICY_ENABLED, T4H_TRIAL_ORIGIN } from './services/t4h/policy.js';
+import { loadExtensionPreferences, saveExtensionPreferences, type ExtensionPreferences } from './services/extensionPreferences.js';
 
 /** Starts the on-device model download; a failure only means it starts later, with the first message. */
 async function startOnDeviceModelDownload(): Promise<void> {
@@ -37,6 +38,7 @@ export function App() {
     () => localStorage.getItem('agentConsent') !== 'true'
   );
   const [showSettings, setShowSettings] = useState<boolean>(false);
+  const [extensionPreferences, setExtensionPreferences] = useState<ExtensionPreferences>(() => loadExtensionPreferences());
   const [receiptCount, setReceiptCount] = useState<number>(0);
   const [unresolvedReceiptCount, setUnresolvedReceiptCount] = useState<number>(0);
   const [sensitiveActionAlerts, setSensitiveActionAlerts] = useState<boolean>(() => {
@@ -61,6 +63,18 @@ export function App() {
 
   const [showToolsDialogue, setShowToolsDialogue] = useState<boolean>(false);
   const [showIPHPopover, setShowIPHPopover] = useState<boolean>(false);
+
+  const handleToggleExtensionPreference = (key: keyof ExtensionPreferences) => {
+    setExtensionPreferences((current) => {
+      const next = { ...current, [key]: !current[key] };
+      try {
+        saveExtensionPreferences(next);
+      } catch (error) {
+        console.warn('[WebMCP] Could not save extension preferences:', error);
+      }
+      return next;
+    });
+  };
 
   const handleToggleSensitiveActionAlerts = () => {
     setSensitiveActionAlerts((prev) => {
@@ -187,6 +201,8 @@ export function App() {
           <SettingsScreen
             sensitiveActionAlerts={sensitiveActionAlerts}
             onToggleSensitiveActionAlerts={handleToggleSensitiveActionAlerts}
+            extensionPreferences={extensionPreferences}
+            onToggleExtensionPreference={handleToggleExtensionPreference}
             onDeviceModel={onDeviceModel}
             onToggleOnDeviceModel={handleToggleOnDeviceModel}
             onDeviceModelSupported={onDeviceModelSupported}
