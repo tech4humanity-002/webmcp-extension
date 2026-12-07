@@ -105,6 +105,9 @@ Read more about [building safer agents](https://developer.chrome.com/docs/agents
 
 ## T4H execution policy
 
+See the shared [T4H Extension Standard](docs/T4H_EXTENSION_STANDARD.md), the [Extension Setup controls](docs/T4H_EXTENSION_STANDARD.md#4-setup-page-built-in-available-user-controlled), and the [implementation status and remaining integrations](docs/T4H_EXTENSION_IMPLEMENTATION_STATUS.md).
+
+
 The T4H policy gate is enabled only for a controlled build. Set `T4H_POLICY_ENABLED=true` and `T4H_TRIAL_ORIGIN` in `.env` to the exact origin, for example `https://trial.example.test`. Do not include a path, wildcard or trailing slash. The trial policy permits `get_flights` plus seven browser-native AI tools, each bound to deployment-owned input and output schemas. The page's registered schemas must match the deployment policy exactly.
 
 The gate checks the live tab origin immediately before dispatch, rejects origin changes, schema drift, invalid inputs, oversized payloads and unverified frames, and writes a pending receipt before dispatch. On restart, stale pending receipts are reconciled to UNKNOWN and surfaced in Settings; they are never silently promoted to success or replayed. A final receipt records the outcome and redacted metadata. Receipts are stored in `chrome.storage.local` and can be exported from **Settings → T4H execution policy**. They are not a complete audit log of page state and do not prove external business effects beyond the observed tool result.
