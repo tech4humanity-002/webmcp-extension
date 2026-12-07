@@ -24,6 +24,7 @@ import {
 } from '../../extension/sidepanel/services/toolPermissions.js';
 import { useAgentSession, type UseAgentSessionReturn } from '../../extension/sidepanel/hooks/useAgentSession.js';
 import { type WebMCPTool } from '../../extension/sidepanel/types/index.js';
+import { DEFAULT_EXTENSION_PREFERENCES } from '../../extension/sidepanel/services/extensionPreferences.js';
 
 /** The tab whose chat owns the grants in the tests that need only one. */
 const TAB = 1;
@@ -83,6 +84,8 @@ test('SettingsScreen renders the permissions and model sections', () => {
     onToggleSensitiveActionAlerts: () => {
       toggled = true;
     },
+    extensionPreferences: { ...DEFAULT_EXTENSION_PREFERENCES },
+    onToggleExtensionPreference: () => { toggled = true; },
     onDeviceModel: false,
     onToggleOnDeviceModel: () => { },
     onDeviceModelSupported: true,
@@ -94,15 +97,19 @@ test('SettingsScreen renders the permissions and model sections', () => {
   const html = renderToString(screen);
 
   // Must contain Settings header and Close button
-  assert.ok(html.includes('Settings'));
+  assert.ok(html.includes('Extension setup'));
   assert.ok(html.includes('aria-label="Close settings"'));
 
-  // Must contain Permissions and Sensitive action alerts
-  assert.ok(html.includes('Permissions'));
+  // Must contain the access, extension capability and model setup sections
+  assert.ok(html.includes('Access and permissions'));
+  assert.ok(html.includes('T4H extension capabilities'));
+  assert.ok(html.includes('Operator verification prompts'));
+  assert.ok(html.includes('People and task routing'));
+  assert.ok(html.includes('Always retained where required'));
   assert.ok(html.includes('Sensitive action alerts'));
   assert.ok(
     html.includes(
-      'Get a prompt before tools make changes to your data or accounts. Some external tools may not support this.'
+      'Prompt before tools make ordinary changes. Consequential actions still require confirmation when alerts are off. This is not an identity or authority check.'
     )
   );
   assert.ok(html.includes('cdds-switch--checked'));
@@ -118,7 +125,8 @@ test('SettingsScreen renders the permissions and model sections', () => {
   assert.ok(!html.includes('Tool list'));
   assert.ok(!html.includes('Models'));
 
-  // Verify interaction callbacks
+  // Verify interaction callbacks, including the extension capability preference handler.
+  screen.props.onToggleExtensionPreference('operatorVerificationPrompts');
   screen.props.onToggleSensitiveActionAlerts();
   assert.equal(toggled, true);
   screen.props.onClose();
@@ -131,6 +139,8 @@ test('SettingsScreen locks the model switch while a response is in progress', ()
       React.createElement(SettingsScreen, {
         sensitiveActionAlerts: true,
         onToggleSensitiveActionAlerts: () => { },
+        extensionPreferences: { ...DEFAULT_EXTENSION_PREFERENCES },
+        onToggleExtensionPreference: () => { },
         onDeviceModel: true,
         onToggleOnDeviceModel: () => { },
         onDeviceModelSupported: true,
