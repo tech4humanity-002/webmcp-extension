@@ -272,10 +272,10 @@ test('SettingsScreen renders policy status and capability receipt export', () =>
     })
   );
 
-  assert.ok(html.includes('Settings'));
-  assert.ok(html.includes('Permissions'));
+  assert.ok(html.includes('Extension setup'));
+  assert.ok(html.includes('Access and permissions'));
   assert.ok(html.includes('Sensitive action alerts'));
-  assert.ok(html.includes('Get a prompt before tools make changes to your data or accounts'));
+  assert.ok(html.includes('Prompt before tools make ordinary changes. Consequential actions still require confirmation when alerts are off.'));
   assert.ok(html.includes('aria-label="Close settings"'));
   assert.ok(html.includes('cdds-switch--checked'));
   assert.ok(html.includes('Enforced: read-only trial'));
