@@ -22,6 +22,7 @@ import { ConsentScreen } from '../../extension/sidepanel/screens/ConsentScreen.j
 import { Favicon } from '../../extension/sidepanel/components/Favicon.js';
 import { Switch } from '../../extension/sidepanel/components/Switch.js';
 import { SettingsScreen } from '../../extension/sidepanel/screens/SettingsScreen.js';
+import { DEFAULT_EXTENSION_PREFERENCES } from '../../extension/sidepanel/services/extensionPreferences.js';
 import { AllowToolPermissionCard } from '../../extension/sidepanel/components/AllowToolPermissionCard.js';
 import { OnDeviceModelStatus, getCompactingFraction } from '../../extension/sidepanel/components/OnDeviceModelStatus.js';
 import { ContextMeter } from '../../extension/sidepanel/components/ContextMeter.js';
@@ -258,6 +259,8 @@ test('SettingsScreen renders policy status and capability receipt export', () =>
     React.createElement(SettingsScreen, {
       sensitiveActionAlerts: true,
       onToggleSensitiveActionAlerts: () => { },
+      extensionPreferences: DEFAULT_EXTENSION_PREFERENCES,
+      onToggleExtensionPreference: () => { },
       onDeviceModel: false,
       onToggleOnDeviceModel: () => { },
       onDeviceModelSupported: true,
