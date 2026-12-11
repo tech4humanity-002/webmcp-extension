@@ -16,6 +16,7 @@ export interface TestPageTool {
 /** Tools the test page registers by name, each with its own annotations. */
 export const NAMED_TOOLS = {
   getFlights: { name: 'get_flights', description: 'Search available flights for a route' },
+  searchHotels: { name: 'search_hotels', description: 'Search hotel availability for dates and guests' },
   bookFlight: { name: 'book_flight', description: 'Reserve a passenger seat on a flight' },
   deleteAccount: { name: 'delete_account', description: 'Permanently delete loyalty account and points' },
 } as const satisfies Record<string, TestPageTool>;
@@ -36,6 +37,7 @@ const EXTRA_TOOLS: TestPageTool[] = Array.from({ length: EXTRA_TOOL_COUNT }, (_,
 /** Every tool the test page registers, in registration order. */
 export const TEST_PAGE_TOOLS: readonly TestPageTool[] = [
   NAMED_TOOLS.getFlights,
+  NAMED_TOOLS.searchHotels,
   NAMED_TOOLS.bookFlight,
   NAMED_TOOLS.deleteAccount,
   ...EXTRA_TOOLS,
@@ -126,6 +128,37 @@ const TEST_PAGE_HTML = `<!DOCTYPE html>
           return {
             flights: [{ code: 'WM101', destination: inputArgs?.destination || 'Tokyo', price: '$650' }],
             authorization: 'fixture-secret',
+          };
+        },
+      });
+
+      await document.modelContext.registerTool({
+        name: ${JSON.stringify(NAMED_TOOLS.searchHotels.name)},
+        description: ${JSON.stringify(NAMED_TOOLS.searchHotels.description)},
+        inputSchema: {
+          type: 'object',
+          properties: {
+            destination: { type: 'string' },
+            checkIn: { type: 'string' },
+            checkOut: { type: 'string' },
+            guests: { type: 'integer' },
+          },
+          required: ['destination', 'checkIn', 'checkOut', 'guests'],
+          additionalProperties: false,
+        },
+        annotations: {
+          readOnlyHint: true,
+          untrustedContentHint: false,
+          consequentialHint: false,
+        },
+        execute: async (inputArgs) => {
+          recordCall(${JSON.stringify(NAMED_TOOLS.searchHotels.name)}, inputArgs);
+          return {
+            hotels: [
+              { name: 'Demo Garden Hotel', destination: inputArgs.destination, checkIn: inputArgs.checkIn, checkOut: inputArgs.checkOut, guests: inputArgs.guests, nightlyRate: 189, currency: 'USD' },
+              { name: 'Demo City Suites', destination: inputArgs.destination, checkIn: inputArgs.checkIn, checkOut: inputArgs.checkOut, guests: inputArgs.guests, nightlyRate: 224, currency: 'USD' },
+            ],
+            source: 'synthetic-demo-fixture',
           };
         },
       });

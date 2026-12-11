@@ -17,9 +17,11 @@ const ENV_NAMES = [
   'GEMINI_API_KEY',
   'GOOGLE_GENERATIVE_AI_API_KEY',
   'OPENAI_API_KEY',
+  'OPENROUTER_API_KEY',
   'ANTHROPIC_API_KEY',
   'GOOGLE_GENERATIVE_AI_BASE_URL',
   'OPENAI_BASE_URL',
+  'OPENROUTER_BASE_URL',
   'ANTHROPIC_BASE_URL',
   'OLLAMA_HOST',
   'MODEL',
@@ -79,6 +81,7 @@ async function requestUrlOf(config: ReturnType<typeof load>) {
 
 test('parseModelSpec splits provider from model, and reads a bare name as Google', () => {
   assert.deepEqual(parseModelSpec('openai:gpt-4o'), { providerId: 'openai', modelId: 'gpt-4o' });
+  assert.deepEqual(parseModelSpec('openrouter:openrouter/free'), { providerId: 'openrouter', modelId: 'openrouter/free' });
   assert.deepEqual(parseModelSpec('anthropic:claude-sonnet-4-5'), {
     providerId: 'anthropic',
     modelId: 'claude-sonnet-4-5',
@@ -122,6 +125,10 @@ test('loadProviders falls back to Gemini when .env names no model, or auto-selec
   assert.equal(openaiOnly.problem, null);
   assert.equal(describeModel(openaiOnly), 'openai:gpt-4o');
 
+  const openrouterOnly = load({ OPENROUTER_API_KEY: 'sk-or-test' });
+  assert.equal(openrouterOnly.problem, null);
+  assert.equal(describeModel(openrouterOnly), 'openrouter:openrouter/free');
+
   const anthropicOnly = load({ ANTHROPIC_API_KEY: 'sk-ant-test' });
   assert.equal(anthropicOnly.problem, null);
   assert.equal(describeModel(anthropicOnly), 'anthropic:claude-sonnet-4-5');
@@ -162,6 +169,7 @@ test('loadProviders says what is wrong instead of failing later', () => {
   const unparsable = load({ GEMINI_API_KEY: 'g-test', MODEL: 'llama:7b' });
   assert.match(problemOf(unparsable), /is not understood/);
   assert.match(problemOf(unparsable), /openai:gpt-4o/);
+  assert.match(problemOf(unparsable), /openrouter:openrouter\/free/);
   assert.equal(unparsable.model, null);
   // What was asked for is still reported, so the log names the wrong value.
   assert.equal(describeModel(unparsable), 'llama:7b');
@@ -172,6 +180,13 @@ test('loadProviders says what is wrong instead of failing later', () => {
   assert.match(problemOf(missingKey), /OPENAI_API_KEY is not set/);
   assert.match(problemOf(missingKey), /configured: google/);
   assert.equal(missingKey.model, null);
+});
+
+test('OpenRouter defaults to its OpenAI-compatible endpoint and free router', async () => {
+  const config = load({ OPENROUTER_API_KEY: 'sk-or-test' });
+  assert.equal(config.problem, null);
+  assert.equal(describeModel(config), 'openrouter:openrouter/free');
+  assert.equal(await requestUrlOf(config), 'https://openrouter.ai/api/v1/chat/completions');
 });
 
 test('OpenAI talks chat completions, not the Responses API', async () => {
@@ -189,6 +204,11 @@ test('a base URL sends the request somewhere else', async () => {
     load({ OPENAI_API_KEY: 'sk-test', OPENAI_BASE_URL: 'http://localhost:4000/v1', MODEL: 'openai:gpt-4o' }),
   );
   assert.equal(openai, 'http://localhost:4000/v1/chat/completions');
+
+  const openrouter = await requestUrlOf(
+    load({ OPENROUTER_API_KEY: 'sk-or-test', OPENROUTER_BASE_URL: 'http://localhost:4000/v1', MODEL: 'openrouter:openrouter/free' }),
+  );
+  assert.equal(openrouter, 'http://localhost:4000/v1/chat/completions');
 
   const anthropic = await requestUrlOf(
     load({

@@ -285,3 +285,17 @@ webmcp-extension/
 ## License
 
 Apache License 2.0. See [LICENSE](LICENSE) for details.
+
+
+## OpenRouter free model
+
+The local agent server supports OpenRouter through its OpenAI-compatible Chat Completions API. To use the free model router:
+
+1. Create an API key at https://openrouter.ai/keys.
+2. Set `OPENROUTER_API_KEY` in the local `.env` file. Keep the key out of source control and extension bundles.
+3. Set `MODEL=openrouter:openrouter/free`.
+4. Start the server with `npm run server`.
+
+The provider defaults to `https://openrouter.ai/api/v1`; override it with `OPENROUTER_BASE_URL` only when using a trusted gateway. OpenRouter's free model router selects from free models that support the request's required features, including tool calling where available. Free model availability, provider capacity and rate limits vary. See https://openrouter.ai/openrouter/free and https://openrouter.ai/pricing.
+
+For a controlled hotel-search demonstration, the T4H policy trial now includes the read-only `search_hotels` capability alongside `get_flights`. The smoke fixture returns synthetic hotel records only. It does not query live inventory, reserve rooms or make payments. The deployment-owned origin, tool name and exact schema must match before execution; all write and consequential actions remain outside this read-only trial.

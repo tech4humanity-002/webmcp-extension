@@ -25,4 +25,20 @@ export const T4H_ALLOWED_TOOLS = Object.freeze([
       }),
     }),
   }),
+  Object.freeze({
+    origin: T4H_TRIAL_ORIGIN,
+    name: 'search_hotels',
+    risk: 'read-only',
+    inputSchema: Object.freeze({
+      type: 'object',
+      properties: Object.freeze({
+        destination: Object.freeze({ type: 'string' }),
+        checkIn: Object.freeze({ type: 'string' }),
+        checkOut: Object.freeze({ type: 'string' }),
+        guests: Object.freeze({ type: 'integer' }),
+      }),
+      required: Object.freeze(['destination', 'checkIn', 'checkOut', 'guests']),
+      additionalProperties: false,
+    }),
+  }),
 ]);

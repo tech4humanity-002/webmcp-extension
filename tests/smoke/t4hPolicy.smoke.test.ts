@@ -71,6 +71,39 @@ describe('Smoke — T4H Policy and Capability Receipts', { skip: smokeSkipReason
     assert.equal(JSON.stringify(modelVisibleResult).includes('fixture-secret'), false);
   });
 
+  it('executes the exact allowlisted read-only hotel search and records its receipt', async () => {
+    const { server, page, sidebar } = session;
+    const args = {
+      destination: 'Orlando',
+      checkIn: '2027-01-03',
+      checkOut: '2027-01-10',
+      guests: 3,
+    };
+    server.enqueueReplies(
+      {
+        chatId: CHAT_ID,
+        text: '',
+        functionCalls: [{ id: 't4h-hotel-1', name: frame0ToolName(NAMED_TOOLS.searchHotels.name), args }],
+      },
+      { chatId: CHAT_ID, text: 'I found two sample hotel options in Orlando.' },
+    );
+
+    await submitPromptInSidebar(sidebar, 'Find hotels in Orlando for three guests from 3 to 10 January 2027');
+    await waitForExecutedToolCount(page, 2);
+    await sidebar.waitForFunction((text) => document.body.innerText.includes(text), SIDEBAR_POLLING, 'I found two sample hotel options in Orlando.');
+
+    const receipts = await sidebar.evaluate(async (key) => {
+      const stored = await chrome.storage.local.get(key);
+      return stored[key] as Array<Record<string, unknown>>;
+    }, RECEIPT_STORAGE_KEY);
+    const receipt = receipts.find((item) => item.toolName === 'search_hotels');
+    assert.ok(receipt, 'Expected a persisted search_hotels receipt');
+    assert.equal(receipt.outcome, 'success');
+    assert.equal(receipt.origin, new URL(server.baseUrl).origin);
+    assert.equal(receipt.environment, 'TEST');
+    assert.equal(JSON.stringify(receipt).includes('Orlando'), false, 'Receipt must not contain raw tool arguments');
+  });
+
   it('records a policy denial without prompting for a write tool that deployment policy excludes', async () => {
     const { server, page, sidebar } = session;
     server.enqueueReplies(
@@ -90,8 +123,9 @@ describe('Smoke — T4H Policy and Capability Receipts', { skip: smokeSkipReason
     );
 
     assert.equal(await sidebar.$(SELECTORS.permissionCard), null, 'A blocked write must not ask the user to approve an impossible action');
-    assert.deepEqual(await waitForExecutedToolCount(page, 1), [
+    assert.deepEqual(await waitForExecutedToolCount(page, 2), [
       { name: NAMED_TOOLS.getFlights.name, args: { destination: 'Tokyo' } },
+      { name: NAMED_TOOLS.searchHotels.name, args: { destination: 'Orlando', checkIn: '2027-01-03', checkOut: '2027-01-10', guests: 3 } },
     ], 'The write tool must never reach the page executor');
 
     const receipts = await sidebar.evaluate(async (key) => {

@@ -38,6 +38,7 @@ function normalizeOllamaUrl(rawUrl: string | undefined): string {
 }
 
 const GOOGLE_DEFAULT_MODEL = 'google:gemini-3.8-flash';
+const OPENROUTER_DEFAULT_MODEL = 'openrouter:openrouter/free';
 
 const PROVIDERS: Record<string, ProviderSpec> = {
   google: {
@@ -51,6 +52,12 @@ const PROVIDERS: Record<string, ProviderSpec> = {
     baseUrl: 'OPENAI_BASE_URL',
     defaultModel: 'openai:gpt-4o',
     open: (options) => createOpenAI(options).chat,
+  },
+  openrouter: {
+    keys: ['OPENROUTER_API_KEY'],
+    baseUrl: 'OPENROUTER_BASE_URL',
+    defaultModel: OPENROUTER_DEFAULT_MODEL,
+    open: (options) => createOpenAI({ ...options, baseURL: options.baseURL || 'https://openrouter.ai/api/v1' }).chat,
   },
   anthropic: {
     keys: ['ANTHROPIC_API_KEY'],
@@ -131,9 +138,9 @@ export function loadProviders(env: DotEnv = {}): ProviderConfig {
 
   let problem: string | null = null;
   if (!parsed) {
-    problem = `MODEL="${requested}" is not understood. Use provider:model, such as openai:gpt-4o, anthropic:claude-sonnet-4-5, google:gemini-3.8-flash or ollama:llama3.2 (known providers: ${Object.keys(PROVIDERS).join(', ')})`;
+    problem = `MODEL="${requested}" is not understood. Use provider:model, such as openai:gpt-4o, anthropic:claude-sonnet-4-5, google:gemini-3.8-flash or ollama:llama3.2 or openrouter:openrouter/free (known providers: ${Object.keys(PROVIDERS).join(', ')})`;
   } else if (configured.length === 0) {
-    problem = 'No model API key found. Set GEMINI_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY in .env, or use MODEL=ollama:<model> to run locally';
+    problem = 'No model API key found. Set OPENROUTER_API_KEY, GEMINI_API_KEY, OPENAI_API_KEY or ANTHROPIC_API_KEY in .env, or use MODEL=ollama:<model> to run locally';
   } else if (!configured.includes(parsed.providerId)) {
     const keyName = PROVIDERS[parsed.providerId].keys[0];
     problem = `MODEL asks for "${parsed.providerId}" but ${keyName} is not set in .env (configured: ${configured.join(', ')})`;
