@@ -64,3 +64,12 @@ The vendored browser adapter now treats both `undefined` and `null` provider `ou
 The existing `getToolSource()` helper already prefers `tool.source` and retains `tool.window` only as a compatibility fallback. The adapter passes the original Tool instance to `executeTool()`; it must not spread, clone or JSON-serialise browser-owned Tool interface objects.
 
 Core compatibility implementation and tests are tracked in [tech4humanity-002/webMCP PR #23](https://github.com/tech4humanity-002/webMCP/pull/23). This extension change is source synchronisation only. It does not change permissions, tool allowlists, extension manifest permissions or production configuration.
+
+
+### Chrome 152–155 WebMCP input compatibility — 13 December 2026
+
+Live Browser Run qualification on Chrome 152 confirmed that native `getTools()` returns stringified `inputSchema` values and `executeTool()` rejects JavaScript object arguments with `Failed to parse input arguments`. JSON-stringified arguments succeed. Chrome 155 changes `inputSchema` to a JavaScript object and accepts plain object invocation arguments.
+
+The vendored adapter now selects the argument representation from the discovered tool's `inputSchema` type: string schema means JSON-stringified arguments; object schema means plain object arguments. The original browser-owned Tool object is passed unchanged. This preserves Chrome 152–154 compatibility without compromising Chrome 155–160 Tool identity handling.
+
+Chrome 160 null `outputSchema` remains treated as absent provider metadata; deployment-owned output-schema validation remains mandatory. Null `inputSchema` remains denied.
