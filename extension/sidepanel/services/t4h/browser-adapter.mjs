@@ -246,7 +246,7 @@ async function loadTools(documentRef, allowedTools) {
     }
     const parsed = parseInputSchema(raw.inputSchema);
     if (!parsed.schema) return { name: raw.name, origin: raw.origin, allowed: false, reason: parsed.error };
-    const providerOutputSchema = raw.outputSchema === undefined
+    const providerOutputSchema = raw.outputSchema === undefined || raw.outputSchema === null
       ? null
       : parseInputSchema(raw.outputSchema);
     if (providerOutputSchema && !providerOutputSchema.schema) {
@@ -390,9 +390,13 @@ export async function invokeAllowedReadOnlyTool({
     maxInputBytes,
     maxOutputBytes: effectiveMaxOutputBytes,
     handler: async canonical => {
-      // Chrome 155+ uses plain object input. The result is any
-      // JSON-serialisable value, not necessarily a JSON-encoded string.
-      return await documentRef.modelContext.executeTool(selected.raw, canonical);
+      // Chrome 154 and earlier expose RegisteredTool.inputSchema as a
+      // stringified JSON Schema and require JSON-stringified invocation args.
+      // Chrome 155+ accepts the same schema and args as plain JavaScript objects.
+      const executeInput = typeof selected.raw.inputSchema === "string"
+        ? JSON.stringify(canonical)
+        : canonical;
+      return await documentRef.modelContext.executeTool(selected.raw, executeInput);
     }
   });
   if (!signal) {
