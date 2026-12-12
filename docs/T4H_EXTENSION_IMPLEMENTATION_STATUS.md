@@ -55,3 +55,12 @@ The new switches save user preferences only. They do not claim to activate the i
 ## Non-negotiable design rule
 
 **Built in and available does not mean automatically enabled. Enabled does not mean authorised. Device trust does not prove the active operator's identity. Authentication does not grant task authority. Only an explicit, authorised decision can approve a protected action.**
+
+
+## Chromium 160 WebMCP compatibility update — 13 December 2026
+
+The vendored browser adapter now treats both `undefined` and `null` provider `outputSchema` values as absent metadata. Chrome 160 returns null for unset Tool interface schema/annotation members. The extension continues to validate every result against the deployment-owned output schema; null provider metadata does not disable output validation.
+
+The existing `getToolSource()` helper already prefers `tool.source` and retains `tool.window` only as a compatibility fallback. The adapter passes the original Tool instance to `executeTool()`; it must not spread, clone or JSON-serialise browser-owned Tool interface objects.
+
+Core compatibility implementation and tests are tracked in [tech4humanity-002/webMCP PR #23](https://github.com/tech4humanity-002/webMCP/pull/23). This extension change is source synchronisation only. It does not change permissions, tool allowlists, extension manifest permissions or production configuration.
