@@ -246,7 +246,7 @@ async function loadTools(documentRef, allowedTools) {
     }
     const parsed = parseInputSchema(raw.inputSchema);
     if (!parsed.schema) return { name: raw.name, origin: raw.origin, allowed: false, reason: parsed.error };
-    const providerOutputSchema = raw.outputSchema === undefined
+    const providerOutputSchema = raw.outputSchema === undefined || raw.outputSchema === null
       ? null
       : parseInputSchema(raw.outputSchema);
     if (providerOutputSchema && !providerOutputSchema.schema) {
