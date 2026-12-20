@@ -20,6 +20,7 @@ import {
   loadDotEnv,
   getEnv,
   ensureAuthToken,
+  shouldRedactLogBodies,
   isAllowedOrigin,
   validateAuthToken,
   authorizeLogsRequest,
@@ -60,10 +61,9 @@ const logs: Array<Record<string, unknown>> = [];
 /** Open log dashboard streams. */
 const logClients = new Set<http.ServerResponse>();
 
-// Log entries contain full prompts and scraped page content. The dashboard is
-// authenticated, but set WEBMCP_LOG_REDACT_BODIES=1 to keep bodies out of the
-// in-memory buffer altogether (useful when screen-sharing or recording demos).
-const redactLogBodies = /^(1|true|yes)$/i.test(getEnv(env, 'WEBMCP_LOG_REDACT_BODIES') ?? '');
+// Log entries can contain prompts and scraped page content. Redact bodies by
+// default; only an explicit local opt-out exposes them in the authenticated dashboard.
+const redactLogBodies = shouldRedactLogBodies(getEnv(env, 'WEBMCP_LOG_REDACT_BODIES'));
 
 const REDACTED_NOTICE = '[redacted: WEBMCP_LOG_REDACT_BODIES is enabled]';
 
