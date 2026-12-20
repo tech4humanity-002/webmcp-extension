@@ -228,7 +228,7 @@ Opening it swaps the token for a 12-hour cookie and removes the token from the
 address bar. Without the cookie or the token, the page, `?json=true` and the
 `?stream=true` feed all return `401`.
 
-Set `WEBMCP_LOG_REDACT_BODIES=1` to record only method, path, status and timing.
+Bodies are redacted by default; the dashboard records method, path, status and timing without prompts or scraped page content. Set `WEBMCP_LOG_REDACT_BODIES=0` only for explicit local debugging when full request/response bodies are required.
 
 ---
 

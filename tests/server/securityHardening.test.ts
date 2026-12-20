@@ -5,8 +5,13 @@
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   isAllowedOrigin,
+  ensureAuthToken,
+  shouldRedactLogBodies,
   validateAuthToken,
   timingSafeEqualStrings,
   parseCookies,
@@ -419,3 +424,40 @@ test('security - HTTP server integration rejects unauthorized web origins and re
   }
 });
 
+
+
+test('security - log bodies are redacted by default and only disabled by explicit opt-out', () => {
+  assert.equal(shouldRedactLogBodies(null), true);
+  assert.equal(shouldRedactLogBodies(undefined), true);
+  assert.equal(shouldRedactLogBodies(''), true);
+  assert.equal(shouldRedactLogBodies('1'), true);
+  assert.equal(shouldRedactLogBodies('true'), true);
+  assert.equal(shouldRedactLogBodies('0'), false);
+  assert.equal(shouldRedactLogBodies('false'), false);
+  assert.equal(shouldRedactLogBodies('no'), false);
+  assert.equal(shouldRedactLogBodies('unexpected'), true);
+});
+
+test('security - generated .env auth token is written with private file permissions', (t) => {
+  if (process.platform === 'win32') {
+    t.skip('POSIX file mode bits are not enforced on Windows');
+    return;
+  }
+
+  const previousToken = process.env.WEBMCP_AUTH_TOKEN;
+  delete process.env.WEBMCP_AUTH_TOKEN;
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'webmcp-env-security-'));
+  const envPath = path.join(directory, '.env');
+
+  try {
+    fs.writeFileSync(envPath, 'OPENAI_API_KEY=test-placeholder\\n', { mode: 0o644 });
+    const token = ensureAuthToken({}, envPath);
+    assert.match(token, /^[0-9a-f-]{36}$/i);
+    assert.equal(fs.statSync(envPath).mode & 0o777, 0o600);
+    assert.ok(fs.readFileSync(envPath, 'utf8').includes(`WEBMCP_AUTH_TOKEN=${token}`));
+  } finally {
+    if (previousToken === undefined) delete process.env.WEBMCP_AUTH_TOKEN;
+    else process.env.WEBMCP_AUTH_TOKEN = previousToken;
+    fs.rmSync(directory, { recursive: true, force: true });
+  }
+});
