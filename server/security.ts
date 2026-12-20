@@ -57,6 +57,15 @@ export function getEnv(env: DotEnv, name: string): string | null {
 }
 
 /**
+ * Log bodies contain prompts and page/tool content. Redaction is fail-safe:
+ * enabled by default and disabled only by an explicit local opt-out.
+ */
+export function shouldRedactLogBodies(value: string | null | undefined): boolean {
+  if (typeof value !== 'string' || !value.trim()) return true;
+  return !/^(0|false|no)$/i.test(value.trim());
+}
+
+/**
  * Ensures a secure WEBMCP_AUTH_TOKEN exists in .env or environment.
  * Generates and persists a random UUID token if none is present.
  */
@@ -69,8 +78,9 @@ export function ensureAuthToken(env: DotEnv, envPath: string): string {
       const line = `\n# Generated security auth token for WebMCP extension communication\nWEBMCP_AUTH_TOKEN=${token}\n`;
       if (fs.existsSync(envPath)) {
         fs.appendFileSync(envPath, line, 'utf-8');
+        fs.chmodSync(envPath, 0o600);
       } else {
-        fs.writeFileSync(envPath, line.trimStart(), 'utf-8');
+        fs.writeFileSync(envPath, line.trimStart(), { encoding: 'utf-8', mode: 0o600 });
       }
       env.WEBMCP_AUTH_TOKEN = token;
       console.log('🔐 Generated and saved new WEBMCP_AUTH_TOKEN in .env');
