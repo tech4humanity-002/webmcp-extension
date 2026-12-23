@@ -29,17 +29,16 @@ Official reference: [Chrome WebMCP updates](https://developer.chrome.com/docs/ai
 
 - Mozilla changed its standards position on WebMCP from neutral to positive and closed its standards-position issue on 16 December 2026. This is a standards-position change, not proof that WebMCP is enabled by default in a production Firefox release.
 - Firefox 162 has an experimental WebMCP path behind preferences `dom.modelcontext.enabled` and `dom.modelcontext.testing.enabled`.
-- Playwright documents Firefox WebMCP access through `page.webmcp` and `frame.webmcp`, with the relevant launch preferences.
+- Playwright documents Firefox WebMCP access through `page.webmcp` and `frame.webmcp`, with the relevant Firefox preferences. This provides a repeatable test route; it does not certify the SYNAL extension itself as Firefox-compatible.
 - Treat Firefox as an implementation/testing opportunity now, but label it experimental until a real supported Firefox build passes the SYNAL test suite.
 
 References:
 - [Mozilla standards position issue #1412](https://github.com/mozilla/standards-positions/issues/1412)
-- [Playwright WebMCP documentation](https://playwright.dev/docs/webmcp)
-- [Playwright Firefox launch options](https://playwright.dev/docs/api/class-browsertype)
+- [Playwright WebMCP API and Firefox preferences](https://playwright.dev/docs/api/class-webmcp)
 
 ### Safari and iOS
 
-- WebKit's public standards position on WebMCP is oppose. Its stated concerns include overlap with HTML/ARIA semantics, ambiguity and verifiability of tool descriptions, consent, privacy, security and cross-origin access. Do not plan around native Safari WebMCP being available.
+- WebKit's public standards position on WebMCP is oppose. Its stated concerns include overlap with HTML/ARIA semantics, ambiguity and verifiability of tool descriptions, consent, privacy, security and cross-origin access. Playwright's current WebMCP documentation explicitly says WebKit does not implement the API. Do not plan around native Safari WebMCP being available.
 - A WebKit standards position is not the same thing as proof about every Safari binary. T4H has already deployed a native-only Safari probe to both WebMCP origins. The probe must be run in real Safari and produce a browser-generated receipt before any native support claim is made.
 - The 9–11 December Safari interoperability record says the probe pages were deployed, but real Safari execution remained NOT VERIFIED. The shared Chrome Origin Trial token endpoint had returned HTTP 503. A later 11 December correction changed token delivery to an external JavaScript path, but the runtime secret was still absent/too short and the endpoint continued returning 503. This is a Chrome token-delivery issue, not evidence of Safari support.
 - Safari MCP is a separate developer-facing MCP server for inspecting/debugging Safari. It does not mean a website exposes WebMCP tools to an agent.
@@ -47,6 +46,7 @@ References:
 
 References:
 - [WebKit WebMCP standards position issue #670](https://github.com/WebKit/standards-positions/issues/670)
+- [Playwright WebMCP browser implementation note](https://playwright.dev/docs/api/class-webmcp)
 - [Apple: Safari Web Extensions on iPhone](https://support.apple.com/guide/iphone/get-extensions-to-customize-safari-iphab0432bf6/ios)
 - [Apple/WebKit: Safari MCP server for developers](https://webkit.org/blog/18136/introducing-the-safari-mcp-server-for-web-developers/)
 
@@ -54,7 +54,7 @@ References:
 
 Opera announced WebMCP support in its built-in AI experiences across Opera One, GX, Air and Neon in December 2026. This reinforces the value of a shared capability contract and feature detection. It does not justify a bespoke Opera implementation before demand or a compatibility failure requires one.
 
-Reference: [Opera announcement](https://blogs.opera.com/news/2026/12/webmcp-ai/).
+Reference: [Opera announcement, 10 December 2026](https://investor.opera.com/news-releases/news-release-details/opera-first-browser-company-let-its-built-ai-work-websites-ai).
 
 ## 2. Existing T4H implementation evidence and gaps
 
