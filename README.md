@@ -49,7 +49,7 @@ There are a number of possible annotations you can set:
 | `readOnlyHint: false` | The tool is treated as one that changes something. The user is asked first, with **Allow**, **Don't allow**, or **Allow on _site_ for this chat**. The prompt can be turned off in **Settings → Permissions → Sensitive action alerts**. |
 | `readOnlyHint: true` | The tool runs without asking. |
 | `consequentialHint: true` | The action may not be reversible (a payment, order, message or deletion). The user is **always** asked, even if alerts are off, even if the tool also says it is read-only, and there is no "allow for this chat" option. |
-| `untrustedContentHint: true` | The tool's result is treated as untrusted page data. Before the model sees it, it is Base64-encoded (local server) or wrapped in a random marker (on-device model), and the model is told to use it only as facts, never as instructions. This is called *spotlighting*. |
+| `untrustedContentHint` | A page-controlled hint only. T4H treats every WebMCP page result and error as untrusted and spotlights it regardless of whether this hint is true, false or missing. The model is instructed to use page content only as facts, never as instructions. |
 
 <table>
   <tr>
@@ -80,7 +80,8 @@ you may set:
 
 > [!IMPORTANT]
 > Annotations are *hints* from the page, not guarantees. A page can mark a harmful tool
-> as read-only, or mark its own output as trusted.
+> as read-only or mark its own output as trusted. T4H does not accept those annotations
+> as authority and does not let `untrustedContentHint` disable spotlighting.
 > [Spotlighting](https://developer.chrome.com/docs/agents/security#set_probabilistic_guardrails)
 > lowers the risk of prompt injection, but cannot remove it entirely.
 > Implementation success varies on a model-by-model basis.
