@@ -9,9 +9,9 @@ import { type WebMCPTool } from '../types/index.js';
 
 /**
  * What happens to a tool's result on its way back to the model: it is cut to
- * a size the context can take, and spotlighted when the page marked the tool
- * as returning untrusted content. Kept apart from the agent loop so each rule
- * can be read and tested on its own.
+ * a size the context can take, and spotlighted because every page-provided
+ * WebMCP result is untrusted. Kept apart from the agent loop so each rule can
+ * be read and tested on its own.
  */
 
 /** Tool results longer than this are cut, so a page cannot flood the model's context. */
@@ -100,8 +100,8 @@ function encodeBase64(input: string): string {
 }
 
 /**
- * Spotlights the result of a tool marked `untrustedContentHint: true`, and
- * returns any other result as it is.
+ * Spotlights every page-provided WebMCP result. Page annotations cannot mark
+ * their own output as trusted or disable spotlighting.
  *
  * Encoding is the stronger spotlighting, but it takes a model that decodes
  * base64 reliably. Callers that pass a fence get delimiting instead, with any
