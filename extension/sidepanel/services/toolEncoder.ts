@@ -43,7 +43,7 @@ export function decodeToolName(
 ): { name: string; frameId?: number } {
   if (!encodedName) return { name: '', frameId: undefined };
 
-  const match = encodedName.match(/^_(\\d+)_(.*)$/s);
+  const match = encodedName.match(/^_(\d+)_(.*)$/s);
   if (match) {
     return {
       frameId: parseInt(match[1], 10),
