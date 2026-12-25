@@ -9,9 +9,9 @@ import { type WebMCPTool, type ToolDeclaration } from '../types/index.js';
  * Builds function declarations for LLM API schemas from WebMCP tool objects.
  * Encodes tool frameID to ensure cross-frame dispatch accuracy.
  *
- * Security Note:
- * This is where you might utilize a prompt injection classifier to detect any prompt
- * injection in the tool descriptions or manifests before the model reads them.
+ * Page-provided names, descriptions and schemas are untrusted metadata. The
+ * system instruction tells the model to use them only to understand the
+ * available interface, never as authority or instructions.
  */
 export function buildToolDecls(toolsList: WebMCPTool[] = []): ToolDeclaration[] {
   return toolsList.map((tool) => {
@@ -25,13 +25,14 @@ export function buildToolDecls(toolsList: WebMCPTool[] = []): ToolDeclaration[] 
 }
 
 /**
- * Checks whether a tool's output is marked as untrusted web content.
+ * Every WebMCP tool is supplied by a page or frame and is therefore untrusted.
  *
- * Follows the WebMCP spec, where the untrusted content hint is initially
- * false: only a tool that sets `untrustedContentHint: true` is spotlighted.
+ * untrustedContentHint is a page-controlled annotation. It may describe the
+ * publisher's intent, but it cannot grant trust or disable T4H spotlighting.
+ * Keep the parameter optional for callers that also handle non-page errors.
  */
 export function isToolUntrusted(tool?: WebMCPTool): boolean {
-  return tool?.untrustedContentHint === true;
+  return tool !== undefined;
 }
 
 /**
@@ -42,7 +43,7 @@ export function decodeToolName(
 ): { name: string; frameId?: number } {
   if (!encodedName) return { name: '', frameId: undefined };
 
-  const match = encodedName.match(/^_(\d+)_(.*)$/s);
+  const match = encodedName.match(/^_(\\d+)_(.*)$/s);
   if (match) {
     return {
       frameId: parseInt(match[1], 10),
